@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+
+# Database (local user data)
+*.db
+*.db-journal
+*.db-wal
+
+# OS files
+Thumbs.db
+.DS_Store

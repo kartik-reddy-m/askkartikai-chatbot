@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="icon.jpeg" type="image/jpeg" />
+  <title>AskKartik.AI — Your AI Assistant</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- Auth screen (shown when logged out) -->
+  <div class="auth-screen" id="authScreen" hidden>
+    <div class="auth-card">
+      <img class="auth-avatar" src="icon.jpeg" alt="AskKartik" />
+      <h1>AskKartik.AI</h1>
+      <p class="auth-sub" id="authSub">Sign in to continue to your assistant</p>
+
+      <form id="authForm">
+        <input id="authEmail" type="email" placeholder="Email address" autocomplete="email" required />
+        <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" required />
+        <div class="auth-error" id="authError"></div>
+        <button type="submit" class="auth-btn" id="authSubmit">Sign in</button>
+      </form>
+
+      <div class="auth-divider" id="authDivider" hidden><span>or</span></div>
+      <div id="googleBtn" class="google-btn-wrap"></div>
+
+      <p class="auth-toggle">
+        <span id="authTogglePrompt">Don't have an account?</span>
+        <a href="#" id="authToggle">Create one</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Main app (shown when logged in) -->
+  <div class="app" id="app" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="new-chat-btn" id="newChatBtn"><span>＋</span> New chat</button>
+      </div>
+      <div class="conversation-list" id="conversationList"></div>
+      <div class="sidebar-footer">
+        <span class="user-badge" id="userBadge">👤 <span id="userName"></span></span>
+        <button class="logout-btn" id="logoutBtn" title="Log out">Log out</button>
+      </div>
+    </aside>
+
+    <div class="overlay" id="overlay"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" title="Menu">☰</button>
+        <img class="avatar" src="icon.jpeg" alt="AskKartik" />
+        <div>
+          <div class="title">AskKartik.AI</div>
+          <div class="subtitle">Your AI Assistant — ask me anything</div>
+        </div>
+        <div class="spacer"></div>
+        <button class="icon-btn" id="themeBtn" title="Toggle theme">🌙</button>
+      </header>
+
+      <section class="messages" id="messages"></section>
+
+      <div class="composer-wrap">
+        <div class="composer">
+          <textarea id="input" rows="1" placeholder="Message AskKartik.AI…"></textarea>
+          <button class="send-btn" id="sendBtn" title="Send">➤</button>
+        </div>
+        <div class="composer-hint">AskKartik can make mistakes. Consider checking important information.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js?v=2"></script>
+</body>
+</html>
