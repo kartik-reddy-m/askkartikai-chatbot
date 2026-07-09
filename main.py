@@ -12,6 +12,7 @@ Run locally:
 import os
 import re
 import json
+import asyncio
 from datetime import datetime
 
 import httpx
@@ -313,11 +314,14 @@ async def chat(request: Request):
                     reply_parts.append(token)
                     yield _sse({"token": token})
             yield "data: [DONE]\n\n"
-        except _GroqError:
-            yield _sse({"error": "The AI service returned an error. Please try again."})
+        except _GroqError as exc:
+            if exc.rate_limited:
+                yield _sse({"error": "⏳ I'm getting a lot of requests right now. Please wait a few seconds and send your message again."})
+            else:
+                yield _sse({"error": "The AI service is temporarily unavailable. Please try again in a moment."})
         except httpx.HTTPError as exc:
             print("Server error:", exc)
-            yield _sse({"error": "Sorry, something went wrong. Please try again."})
+            yield _sse({"error": "The connection was interrupted. Please try again."})
         finally:
             # Save whatever was generated (covers full replies and client-side stops)
             reply = "".join(reply_parts).strip()
@@ -332,8 +336,15 @@ async def chat(request: Request):
 
 
 # ---------- Groq / Tavily helpers ----------
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}  # rate limit / transient server errors
+MAX_RETRIES = 2
+
+
 class _GroqError(Exception):
-    pass
+    def __init__(self, status: int | None = None):
+        super().__init__(f"Groq error (status={status})")
+        self.status = status
+        self.rate_limited = status == 429
 
 
 def _groq_headers() -> dict:
@@ -419,7 +430,11 @@ async def _tavily_search(client: httpx.AsyncClient, query: str) -> str:
 
 
 async def _groq_stream(client: httpx.AsyncClient, messages: list):
-    """Stream a chat completion from Groq, yielding text tokens."""
+    """Stream a chat completion from Groq, yielding text tokens.
+
+    Retries the initial request on rate-limit / transient errors with a short
+    backoff. Retries only happen before any token is streamed.
+    """
     payload = {
         "model": MODEL,
         "messages": messages,
@@ -427,23 +442,35 @@ async def _groq_stream(client: httpx.AsyncClient, messages: list):
         "temperature": 0.7,
         "stream": True,
     }
-    async with client.stream("POST", GROQ_URL, headers=_groq_headers(), json=payload) as resp:
-        if resp.status_code != 200:
+
+    last_status = None
+    for attempt in range(MAX_RETRIES + 1):
+        async with client.stream("POST", GROQ_URL, headers=_groq_headers(), json=payload) as resp:
+            if resp.status_code == 200:
+                async for line in resp.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        token = json.loads(data)["choices"][0]["delta"].get("content")
+                        if token:
+                            yield token
+                    except (json.JSONDecodeError, KeyError, IndexError):
+                        continue
+                return
+
+            last_status = resp.status_code
             err = await resp.aread()
-            print("Groq API error:", err.decode(errors="ignore"))
-            raise _GroqError()
-        async for line in resp.aiter_lines():
-            if not line or not line.startswith("data:"):
-                continue
-            data = line[5:].strip()
-            if data == "[DONE]":
-                break
-            try:
-                token = json.loads(data)["choices"][0]["delta"].get("content")
-                if token:
-                    yield token
-            except (json.JSONDecodeError, KeyError, IndexError):
-                continue
+            print(f"Groq API error ({resp.status_code}):", err.decode(errors="ignore")[:300])
+
+        if resp.status_code in RETRYABLE_STATUS and attempt < MAX_RETRIES:
+            await asyncio.sleep(0.8 * (attempt + 1))  # 0.8s, then 1.6s
+            continue
+        break
+
+    raise _GroqError(status=last_status)
 
 
 def _sse(obj: dict) -> str:
