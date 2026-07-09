@@ -2,3 +2,6 @@ fastapi
 uvicorn[standard]
 httpx
 python-dotenv
+# Postgres driver — used in production (Render). Skipped on Python 3.14 where no
+# binary wheel exists yet; local dev uses SQLite and doesn't need it.
+psycopg[binary]; python_version < "3.14"

@@ -100,6 +100,23 @@ Optional environment variables (in `.env`):
 Only the Client ID is needed — no client secret. Users can still sign up with
 email + password; a Google login is matched to an email account automatically.
 
+## ☁️ Deploying to Render
+
+The app uses **SQLite locally** and **Postgres in production** automatically (it
+switches based on the `DATABASE_URL` environment variable).
+
+1. Push this repo to GitHub.
+2. In Render: **New + → Blueprint**, select this repo. The included
+   [`render.yaml`](render.yaml) provisions a free Postgres database and the web
+   service, and links them.
+3. When prompted, set the secret env vars: `GROQ_API_KEY`, `TAVILY_API_KEY`,
+   `GOOGLE_CLIENT_ID`.
+4. After it deploys, copy the live URL and add it to your Google OAuth
+   **Authorized JavaScript origins** (for Google sign-in on the live site).
+
+Because it uses Postgres, all accounts and chat history **persist** across
+deploys and restarts.
+
 ## 🙌 Author
 
 **Karthik Reddy M** — karthikreddymusilolla@gmail.com
