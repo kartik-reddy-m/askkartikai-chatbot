@@ -294,7 +294,9 @@ async def chat(request: Request):
                 # answer; "auto" lets the model decide when it needs current info.
                 if TAVILY_API_KEY:
                     if SEARCH_MODE == "always":
-                        query = await _make_query(client, messages) or message
+                        # Search directly with the user's question — no extra AI call,
+                        # which keeps token usage low.
+                        query = message
                     else:
                         query = await _decide_search(client, messages)
                     if query:
@@ -349,32 +351,6 @@ class _GroqError(Exception):
 
 def _groq_headers() -> dict:
     return {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
-
-
-async def _make_query(client: httpx.AsyncClient, messages: list) -> str | None:
-    """Force the model to produce a standalone web search query for the latest question."""
-    payload = {
-        "model": MODEL,
-        "messages": messages,
-        "tools": [WEB_SEARCH_TOOL],
-        "tool_choice": {"type": "function", "function": {"name": "web_search"}},
-        "max_tokens": 200,
-        "temperature": 0,
-    }
-    try:
-        resp = await client.post(GROQ_URL, headers=_groq_headers(), json=payload)
-        if resp.status_code != 200:
-            return None  # caller falls back to the raw user message
-        choice = resp.json()["choices"][0]["message"]
-        for call in choice.get("tool_calls") or []:
-            if call["function"]["name"] == "web_search":
-                args = json.loads(call["function"].get("arguments") or "{}")
-                query = (args.get("query") or "").strip()
-                if query:
-                    return query
-    except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError):
-        return None
-    return None
 
 
 async def _decide_search(client: httpx.AsyncClient, messages: list) -> str | None:
